@@ -1,0 +1,142 @@
+CREATE DATABASE SupportTicket
+
+use SupportTicket
+
+CREATE TABLE ROLE (
+    role_id INT PRIMARY KEY IDENTITY(1,1),
+    role_name VARCHAR(50) NOT NULL,
+    description VARCHAR(255),
+    created_at DATETIME2 DEFAULT SYSDATETIME(),
+
+    CONSTRAINT uq_ROLE_role_name UNIQUE (role_name)
+);
+
+
+CREATE TABLE USERS (
+    user_id INT PRIMARY KEY IDENTITY(1,1),
+    role_id INT NOT NULL,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    phone VARCHAR(20),
+    is_active BIT NOT NULL DEFAULT 1,
+    created_at DATETIME2 DEFAULT SYSDATETIME(),
+
+    CONSTRAINT uq_USERS_email UNIQUE (email),
+    CONSTRAINT fk_USERS_ROLE FOREIGN KEY (role_id) REFERENCES ROLE(role_id)
+);
+
+
+CREATE TABLE CUSTOMER_PROFILE (
+    profile_id INT PRIMARY KEY IDENTITY(1,1),
+    user_id INT NOT NULL,
+    company_name VARCHAR(150),
+    country VARCHAR(80),
+    preferred_language VARCHAR(30),
+    created_at DATETIME2 DEFAULT SYSDATETIME(),
+
+    CONSTRAINT fk_CUSTOMER_PROFILE_USERS FOREIGN KEY (user_id) REFERENCES USERS(user_id),
+   CONSTRAINT uq_CUSTOMER_PROFILE_user_id UNIQUE (user_id)
+);
+
+CREATE TABLE TICKET_CATEGORY (
+    category_id INT PRIMARY KEY IDENTITY(1,1),
+    category_name VARCHAR(100) NOT NULL,
+    description VARCHAR(255),
+    parent_category_id INT NULL,
+    is_active BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT uq_TICKET_CATEGORY_category_name UNIQUE (category_name),
+
+    CONSTRAINT fk_TICKET_CATEGORY_PARENT FOREIGN KEY (parent_category_id) REFERENCES TICKET_CATEGORY(category_id)
+);
+
+CREATE TABLE TICKET (
+    ticket_id INT PRIMARY KEY IDENTITY(1,1),
+    ticket_number VARCHAR(30) NOT NULL,
+    requester_id INT NOT NULL,
+    category_id INT NOT NULL,
+    subject VARCHAR(150) NOT NULL,
+    description TEXT NOT NULL,
+    channel VARCHAR(30) NOT NULL,
+    priority VARCHAR(30) NOT NULL,
+    status VARCHAR(30) NOT NULL,
+    created_at DATETIME2 DEFAULT SYSDATETIME(),
+    updated_at DATETIME2 DEFAULT SYSDATETIME(),
+    closed_at DATETIME2 NULL,
+
+    CONSTRAINT uq_TICKET_ticket_number UNIQUE (ticket_number),
+
+    CONSTRAINT fk_TICKET_USERS FOREIGN KEY (requester_id)REFERENCES USERS(user_id),
+    CONSTRAINT fk_TICKET_CATEGORY FOREIGN KEY (category_id) REFERENCES TICKET_CATEGORY(category_id)
+);
+
+
+
+CREATE TABLE TICKET_ASSIGNMENT (
+    assignment_id INT PRIMARY KEY IDENTITY(1,1),
+    ticket_id INT NOT NULL,
+    agent_id INT NOT NULL,
+    assigned_by INT NOT NULL,
+    assigned_at DATETIME2 DEFAULT SYSDATETIME(),
+    responsibility VARCHAR(50),
+    is_active BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT fk_TICKET_ASSIGNMENT_TICKET FOREIGN KEY (ticket_id)REFERENCES TICKET(ticket_id),
+    CONSTRAINT fk_TICKET_ASSIGNMENT_AGENT FOREIGN KEY (agent_id) REFERENCES USERS(user_id),
+    CONSTRAINT fk_TICKET_ASSIGNMENT_ASSIGNED_BY FOREIGN KEY (assigned_by)REFERENCES USERS(user_id),
+
+    CONSTRAINT uq_TICKET_ASSIGNMENT_pair UNIQUE (ticket_id, agent_id)
+);
+
+CREATE TABLE TAG (
+    tag_id INT PRIMARY KEY IDENTITY(1,1),
+    tag_name VARCHAR(50) NOT NULL,
+    description VARCHAR(255),
+    created_at DATETIME2 DEFAULT SYSDATETIME(),
+
+    CONSTRAINT uq_TAG_tag_name UNIQUE (tag_name)
+);
+
+CREATE TABLE TICKET_TAG (
+    ticket_tag_id INT PRIMARY KEY IDENTITY(1,1),
+    ticket_id INT NOT NULL,
+    tag_id INT NOT NULL,
+    tagged_by INT NOT NULL,
+    tagged_at DATETIME2 DEFAULT SYSDATETIME(),
+
+    CONSTRAINT fk_TICKET_TAG_TICKET FOREIGN KEY (ticket_id) REFERENCES TICKET(ticket_id),
+    CONSTRAINT fk_TICKET_TAG_TAG FOREIGN KEY (tag_id)REFERENCES TAG(tag_id),
+    CONSTRAINT fk_TICKET_TAG_USERS FOREIGN KEY (tagged_by) REFERENCES USERS(user_id),
+
+    CONSTRAINT uq_TICKET_TAG_pair UNIQUE (ticket_id, tag_id)
+);
+
+CREATE TABLE TICKET_MESSAGE (
+    message_id INT PRIMARY KEY IDENTITY(1,1),
+    ticket_id INT NOT NULL,
+    author_id INT NOT NULL,
+    message_body TEXT NOT NULL,
+    is_internal BIT NOT NULL DEFAULT 0,
+    created_at DATETIME2 DEFAULT SYSDATETIME(),
+    updated_at DATETIME2 DEFAULT SYSDATETIME(),
+
+    CONSTRAINT fk_TICKET_MESSAGE_TICKET FOREIGN KEY (ticket_id)REFERENCES TICKET(ticket_id),
+    CONSTRAINT fk_TICKET_MESSAGE_USERS FOREIGN KEY (author_id)REFERENCES USERS(user_id)
+);
+
+CREATE TABLE TICKET_ATTACHMENT (
+    attachment_id INT PRIMARY KEY IDENTITY(1,1),
+    message_id INT NOT NULL,
+    uploaded_by INT NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    file_path VARCHAR(500) NOT NULL,
+    file_type VARCHAR(50) NOT NULL,
+    file_size_bytes BIGINT NOT NULL,
+    uploaded_at DATETIME2 DEFAULT SYSDATETIME(),
+
+    CONSTRAINT fk_TICKET_ATTACHMENT_MESSAGE FOREIGN KEY (message_id)REFERENCES TICKET_MESSAGE(message_id),
+
+    CONSTRAINT fk_TICKET_ATTACHMENT_USERS FOREIGN KEY (uploaded_by) REFERENCES USERS(user_id)
+);
